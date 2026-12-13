@@ -1,0 +1,8 @@
+node_modules
+dist
+runs
+deliverables
+.env
+.git
+.DS_Store
+*.log

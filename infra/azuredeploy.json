@@ -1,0 +1,246 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "17819302533146499853"
+    }
+  },
+  "parameters": {
+    "location": {
+      "type": "string",
+      "defaultValue": "swedencentral",
+      "metadata": {
+        "description": "Azure region supporting Microsoft-Decision-1.1 in Microsoft Foundry (Sweden Central recommended)."
+      }
+    },
+    "namePrefix": {
+      "type": "string",
+      "defaultValue": "mai-decision",
+      "minLength": 3,
+      "maxLength": 18,
+      "metadata": {
+        "description": "Short prefix used together with a unique resource-group hash to name Azure resources."
+      }
+    },
+    "decisionSku": {
+      "type": "string",
+      "defaultValue": "DataZoneStandard",
+      "allowedValues": [
+        "DataZoneStandard",
+        "GlobalStandard"
+      ],
+      "metadata": {
+        "description": "Deployment SKU for Microsoft-Decision-1.1 (and GPT-6.1 Sol when enabled)."
+      }
+    },
+    "decisionCapacity": {
+      "type": "int",
+      "defaultValue": 100,
+      "minValue": 1,
+      "maxValue": 2160,
+      "metadata": {
+        "description": "Capacity units for the Microsoft-Decision-1.1 deployment."
+      }
+    },
+    "deployComparisonModel": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Also deploy GPT-6.1 Sol (gpt-6.1-sol) for live head-to-head latency and cost racing. Disable if your subscription does not have GPT-6.1 Sol quota."
+      }
+    },
+    "solCapacity": {
+      "type": "int",
+      "defaultValue": 50,
+      "minValue": 1,
+      "maxValue": 1000,
+      "metadata": {
+        "description": "Capacity units for the optional GPT-6.1 Sol comparison deployment."
+      }
+    },
+    "presenterPin": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Optional Presenter PIN required to call live paid Foundry endpoints (/api/inspect and /api/race/stream). Replay 605 remains public at $0 cost. Leave empty to allow open access."
+      }
+    },
+    "budgetLimitUsd": {
+      "type": "string",
+      "defaultValue": "5",
+      "metadata": {
+        "description": "Cumulative in-app token budget guard ceiling in USD (0 to 25)."
+      }
+    },
+    "containerImage": {
+      "type": "string",
+      "defaultValue": "ghcr.io/romanvrable/mai-decision-xbox-demo:latest",
+      "metadata": {
+        "description": "Public container image hosting the Node.js 22 web & SSE demo server."
+      }
+    }
+  },
+  "variables": {
+    "suffix": "[substring(uniqueString(resourceGroup().id, parameters('namePrefix')), 0, 8)]",
+    "cleanPrefix": "[toLower(replace(parameters('namePrefix'), '_', '-'))]",
+    "foundryName": "[take(format('{0}-aif-{1}', variables('cleanPrefix'), variables('suffix')), 32)]",
+    "containerEnvName": "[take(format('{0}-cae-{1}', variables('cleanPrefix'), variables('suffix')), 32)]",
+    "containerAppName": "[take(format('{0}-app-{1}', variables('cleanPrefix'), variables('suffix')), 32)]",
+    "decisionDeploymentName": "decision-1-1-demo",
+    "solDeploymentName": "sol-decision-demo",
+    "cognitiveServicesUserRoleId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908')]",
+    "pinEnv": "[if(empty(parameters('presenterPin')), createArray(), createArray(createObject('name', 'DEMO_ACCESS_CODE', 'secretRef', 'demo-pin')))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.CognitiveServices/accounts",
+      "apiVersion": "2024-10-01",
+      "name": "[variables('foundryName')]",
+      "location": "[parameters('location')]",
+      "kind": "AIServices",
+      "sku": {
+        "name": "S0"
+      },
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "customSubDomainName": "[variables('foundryName')]",
+        "publicNetworkAccess": "Enabled",
+        "disableLocalAuth": true
+      }
+    },
+    {
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2024-10-01",
+      "name": "[format('{0}/{1}', variables('foundryName'), variables('decisionDeploymentName'))]",
+      "sku": {
+        "name": "[parameters('decisionSku')]",
+        "capacity": "[parameters('decisionCapacity')]"
+      },
+      "properties": {
+        "model": {
+          "format": "Microsoft",
+          "name": "Microsoft-Decision-1.1",
+          "version": "1"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName'))]"
+      ]
+    },
+    {
+      "condition": "[parameters('deployComparisonModel')]",
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "apiVersion": "2024-10-01",
+      "name": "[format('{0}/{1}', variables('foundryName'), variables('solDeploymentName'))]",
+      "sku": {
+        "name": "[parameters('decisionSku')]",
+        "capacity": "[parameters('solCapacity')]"
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "gpt-6.1-sol",
+          "version": "2026-09-29"
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', variables('foundryName'), variables('decisionDeploymentName'))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.App/managedEnvironments",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('containerEnvName')]",
+      "location": "[parameters('location')]",
+      "properties": {}
+    },
+    {
+      "type": "Microsoft.App/containerApps",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('containerAppName')]",
+      "location": "[parameters('location')]",
+      "identity": {
+        "type": "SystemAssigned"
+      },
+      "properties": {
+        "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('containerEnvName'))]",
+        "configuration": {
+          "activeRevisionsMode": "Single",
+          "ingress": {
+            "external": true,
+            "targetPort": 8768,
+            "transport": "auto",
+            "allowInsecure": false
+          },
+          "secrets": "[if(empty(parameters('presenterPin')), createArray(), createArray(createObject('name', 'demo-pin', 'value', parameters('presenterPin'))))]"
+        },
+        "template": {
+          "containers": [
+            {
+              "name": "xbox-decision-demo",
+              "image": "[parameters('containerImage')]",
+              "resources": {
+                "cpu": "[json('0.5')]",
+                "memory": "1.0Gi"
+              },
+              "env": "[concat(createArray(createObject('name', 'AZURE_ENDPOINT', 'value', reference(resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName')), '2024-10-01').endpoint), createObject('name', 'DECISION_DEPLOYMENT', 'value', variables('decisionDeploymentName')), createObject('name', 'SOL_DEPLOYMENT', 'value', if(parameters('deployComparisonModel'), variables('solDeploymentName'), '')), createObject('name', 'DEMO_BUDGET_USD', 'value', parameters('budgetLimitUsd'))), variables('pinEnv'))]"
+            }
+          ],
+          "scale": {
+            "minReplicas": 1,
+            "maxReplicas": 2
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.App/managedEnvironments', variables('containerEnvName'))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts/deployments', variables('foundryName'), variables('decisionDeploymentName'))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName'))]",
+      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName')), resourceId('Microsoft.App/containerApps', variables('containerAppName')), 'a97b65f3-24c7-4388-baec-2e87135dc908')]",
+      "properties": {
+        "roleDefinitionId": "[variables('cognitiveServicesUserRoleId')]",
+        "principalId": "[reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01', 'full').identity.principalId]",
+        "principalType": "ServicePrincipal"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.App/containerApps', variables('containerAppName'))]",
+        "[resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName'))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "demoUrl": {
+      "type": "string",
+      "metadata": {
+        "description": "Public HTTPS URL of the deployed Microsoft Ignite 2026 Xbox Decision 1.1 demo."
+      },
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn)]"
+    },
+    "foundryEndpoint": {
+      "type": "string",
+      "metadata": {
+        "description": "Microsoft Foundry endpoint provisioned for the demo."
+      },
+      "value": "[reference(resourceId('Microsoft.CognitiveServices/accounts', variables('foundryName')), '2024-10-01').endpoint]"
+    },
+    "containerAppResourceName": {
+      "type": "string",
+      "metadata": {
+        "description": "Deployed Azure Container App resource name."
+      },
+      "value": "[variables('containerAppName')]"
+    }
+  }
+}

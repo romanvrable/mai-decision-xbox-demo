@@ -1,0 +1,7 @@
+name: mai-decision-xbox-demo
+metadata:
+  template: mai-decision-xbox-demo@1.0.0
+infra:
+  provider: bicep
+  path: infra
+  module: main

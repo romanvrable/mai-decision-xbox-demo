@@ -1,0 +1,22 @@
+{
+  "name": "mai-decision-xbox-demo",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "type": "module",
+  "description": "Microsoft Ignite 2026 Xbox Research player-feedback classification demo rebuilt on Azure Foundry with Microsoft-Decision-1.1 vs GPT-6.1 Sol.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "node src/build.mjs",
+    "start": "node --env-file-if-exists=.env dist/src/server.js",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "record-605": "node --env-file-if-exists=.env dist/src/record-benchmark.js",
+    "build:offline": "npm run build && node dist/src/build-offline.js"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "7.0.2"
+  }
+}

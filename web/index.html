@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XBOX Research — Player feedback, sorted into themes · Microsoft-Decision-1.1</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23082411'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23e6fede'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="stage-atmosphere">
+  <!-- Subtle Ignite 2026 stage wing blueprint lines & emerald floor glow -->
+  <div class="stage-backdrop" aria-hidden="true">
+    <div class="stage-grid-left"></div>
+    <div class="stage-grid-right"></div>
+    <div class="stage-floor-glow"></div>
+  </div>
+
+  <!-- Arcing particle canvas -->
+  <canvas id="particle-canvas" aria-hidden="true"></canvas>
+
+  <!-- Discreet top control bar (press H for 100% pure keynote screen) -->
+  <nav class="hud-bar" id="hud-bar" aria-label="Demo controls">
+    <div class="hud-brand">
+      <span class="ga-pill">General availability</span>
+      <span class="hud-model-tag" id="foundry-conn-badge" title="Microsoft Foundry status">Microsoft-Decision-1.1 · Microsoft Foundry</span>
+    </div>
+
+    <div class="hud-actions">
+      <button class="hud-btn hud-btn-primary" id="btn-replay" type="button" title="Replay real 605-item measured Foundry run with Intro Card">
+        <span class="btn-dot"></span> Replay Ignite 605
+      </button>
+
+      <div class="hud-live-group">
+        <button class="hud-btn hud-btn-live" id="btn-live-race" type="button" title="Execute fresh live API calls on Microsoft Foundry">
+          ⚡ Run Live Foundry
+        </button>
+        <select id="live-batch-size" class="hud-select" aria-label="Live race item count" title="Number of items for live Foundry calls">
+          <option value="60">60 items</option>
+          <option value="150" selected>150 items</option>
+          <option value="605">605 items</option>
+        </select>
+      </div>
+
+      <button class="hud-btn" id="btn-open-playground" type="button">
+        🧪 Try 1.1 + Vision
+      </button>
+      <button class="hud-btn" id="btn-open-benchmarks" type="button">
+        📈 Metrics &amp; AA Slide
+      </button>
+      <button class="hud-btn hud-btn-ghost" id="btn-stage-only" type="button" title="Hide controls for pure Ignite stage view (Shortcut: H)">
+        Stage View (H)
+      </button>
+    </div>
+  </nav>
+
+  <button class="restore-hud-btn hidden" id="btn-restore-hud" type="button" title="Restore controls (H)">
+    Show Controls (H)
+  </button>
+
+  <!-- Main Ignite 2026 Xbox Research Stage Screen -->
+  <main class="stage-main" id="stage-main">
+    <header class="xbox-header">
+      <div class="xbox-eyebrow">XBOX Research</div>
+      <h1 class="xbox-title">Player feedback, sorted into themes</h1>
+    </header>
+
+    <!-- Head-to-head top counters and streaming feedback cards -->
+    <section class="race-top" aria-label="Model sorting progress">
+      <!-- Left: GPT-6 Sol -->
+      <div class="lane-header lane-left">
+        <div class="lane-meta-col">
+          <div class="model-label-row">
+            <span class="model-name model-name-sol">GPT-6 Sol</span>
+            <span class="still-sorting hidden" id="sol-still-sorting">still sorting...</span>
+          </div>
+          <div class="big-counter counter-sol" id="sol-counter">0</div>
+          <div class="live-micro-stats" id="sol-micro-stats"></div>
+        </div>
+
+        <div class="quote-card quote-card-sol" id="sol-card">
+          <p class="quote-text" id="sol-quote-text">“Waiting to start sorting player feedback...”</p>
+          <div class="quote-progress-track">
+            <div class="quote-progress-fill fill-sol" id="sol-progress"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Microsoft-Decision-1.1 -->
+      <div class="lane-header lane-right">
+        <div class="quote-card quote-card-decision" id="decision-card">
+          <p class="quote-text" id="decision-quote-text">“Waiting to start sorting player feedback...”</p>
+          <div class="quote-progress-track">
+            <div class="quote-progress-fill fill-decision" id="decision-progress"></div>
+          </div>
+        </div>
+
+        <div class="lane-meta-col lane-meta-right">
+          <div class="model-label-row model-label-right">
+            <span class="model-name model-name-decision">Microsoft-Decision-1.1</span>
+          </div>
+          <div class="counter-done-row">
+            <span class="done-pill hidden" id="decision-done-pill">Done</span>
+            <div class="big-counter counter-decision" id="decision-counter">0</div>
+          </div>
+          <div class="live-micro-stats micro-stats-right" id="decision-micro-stats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 12 Theme Pills + Mirrored 3-Row Waffle Tile Histograms -->
+    <section class="themes-board" id="themes-board" aria-label="Sorted themes distribution">
+      <!-- Populated dynamically from the 12 Xbox Research themes -->
+    </section>
+
+    <!-- Subtle bottom telemetry ribbon (hidden in pure stage mode) -->
+    <footer class="telemetry-strip" id="telemetry-strip">
+      <div class="tel-pill">
+        <span class="tel-label">Mode</span>
+        <span class="tel-val" id="tel-mode">Measured Foundry Run</span>
+      </div>
+      <div class="tel-pill">
+        <span class="tel-label">Throughput</span>
+        <span class="tel-val tel-accent" id="tel-speedup">—</span>
+      </div>
+      <div class="tel-pill">
+        <span class="tel-label">Cost / Item</span>
+        <span class="tel-val tel-accent" id="tel-cost-ratio">—</span>
+      </div>
+      <div class="tel-pill">
+        <span class="tel-label">Decision-1.1 p50</span>
+        <span class="tel-val" id="tel-dec-p50">—</span>
+      </div>
+      <div class="tel-pill">
+        <span class="tel-label">GPT-6.1 Sol p50</span>
+        <span class="tel-val" id="tel-sol-p50">—</span>
+      </div>
+      <div class="tel-hint">Click any theme pill to inspect sorted player quotes &amp; calibrated probabilities</div>
+    </footer>
+  </main>
+
+  <!-- Opening Intro Card Overlay (matches 0:22 of the Ignite 2026 stage video) -->
+  <div class="intro-overlay hidden" id="intro-overlay" role="dialog" aria-label="Player feedback example">
+    <div class="intro-card">
+      <div class="intro-card-eyebrow">Player feedback</div>
+      <p class="intro-card-quote" id="intro-card-quote">
+        “The first glimpse makes the new dimension feel genuinely different. the game still knows how to make discovery feel exciting.”
+      </p>
+      <div class="intro-card-tag-wrap">
+        <span class="intro-theme-pill" id="intro-card-pill">Hyped for a brand-new world</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme Drill-Down Drawer (click any of the 12 theme pills) -->
+  <aside class="drawer hidden" id="theme-drawer" aria-label="Theme feedback inspector">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-eyebrow">XBOX Research · Theme Drill-Down</div>
+        <h2 class="drawer-title" id="theme-drawer-title">Theme</h2>
+      </div>
+      <button class="drawer-close" id="close-theme-drawer" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="drawer-desc" id="theme-drawer-desc"></p>
+    <div class="drawer-counts" id="theme-drawer-counts"></div>
+    <div class="drawer-items-list" id="theme-drawer-list"></div>
+  </aside>
+
+  <!-- Live Microsoft-Decision-1.1 Interactive + Multimodal Playground Drawer -->
+  <aside class="drawer drawer-wide hidden" id="playground-drawer" aria-label="Microsoft-Decision-1.1 Live Playground">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-eyebrow">Live SystemOne Endpoint · /providers/microsoft/v1/systemone</div>
+        <h2 class="drawer-title">Test Microsoft-Decision-1.1 (Text + Multimodal Vision)</h2>
+      </div>
+      <button class="drawer-close" id="close-playground" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <div class="playground-presets">
+      <span class="preset-label">Sample inputs:</span>
+      <button class="chip-btn" type="button" data-preset="hype">New dimension hype</button>
+      <button class="chip-btn" type="button" data-preset="fps">ROG Ally shader stutter</button>
+      <button class="chip-btn" type="button" data-preset="tuning">JDM widebody kits</button>
+      <button class="chip-btn" type="button" data-preset="ambiguous">Ambiguous / off-topic (“I don't know” test)</button>
+      <button class="chip-btn chip-btn-vision" type="button" data-preset="vision-fps">📸 Generate FPS HUD Screenshot</button>
+    </div>
+
+    <form id="inspect-form" class="inspect-form">
+      <label class="field-label" for="inspect-text">Player feedback (Steam, X, or Survey)</label>
+      <textarea id="inspect-text" class="inspect-textarea" rows="3" placeholder="Paste any Xbox player review, tweet, or survey response..."></textarea>
+
+      <div class="vision-upload-row">
+        <label class="upload-box" id="upload-box">
+          <input type="file" id="inspect-image-input" accept="image/png,image/jpeg,image/webp" hidden />
+          <span id="upload-label-text">📎 Attach screenshot (Decision-1.1 Multimodal Image Asset)</span>
+        </label>
+        <button type="button" class="hud-btn hud-btn-ghost hidden" id="clear-image-btn">Remove image</button>
+      </div>
+      <div class="image-preview-wrap hidden" id="image-preview-wrap">
+        <img id="image-preview" alt="Attached player screenshot preview" />
+      </div>
+
+      <div class="controls-split">
+        <div class="threshold-control">
+          <label class="field-label" for="abstention-slider">
+            Calibrated Confidence Threshold: <strong id="threshold-display">55%</strong>
+            <span class="field-sub">(Below threshold → escalate to human researcher)</span>
+          </label>
+          <input type="range" id="abstention-slider" min="20" max="95" value="55" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="compare-sol-check" checked />
+          <span>Also run live <strong>GPT-6.1 Sol</strong> side-by-side (text only)</span>
+        </label>
+      </div>
+
+      <button type="submit" class="hud-btn hud-btn-primary inspect-submit" id="inspect-submit-btn">
+        Run Single-Pass Decision-1.1 (`choice` + `score` + `noul`)
+      </button>
+    </form>
+
+    <div id="inspect-results" class="inspect-results hidden"></div>
+  </aside>
+
+  <!-- Benchmarks & Ignite Artificial Analysis Slide Modal -->
+  <aside class="drawer drawer-wide hidden" id="benchmarks-drawer" aria-label="Ignite 2026 Benchmarks and Cost">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-eyebrow">Microsoft Ignite 2026 · Keynote &amp; Live Foundry Telemetry</div>
+        <h2 class="drawer-title">Microsoft Decision 1.1 — Score, Speed &amp; Economics</h2>
+      </div>
+      <button class="drawer-close" id="close-benchmarks" type="button" aria-label="Close">✕</button>
+    </div>
+
+    <!-- Recreates Satya Nadella's Artificial Analysis Decision Index v2.1 slide (frame_011) -->
+    <div class="aa-slide-card">
+      <div class="aa-slide-title">Microsoft Decision 1.1</div>
+      <div class="aa-slide-subtitle">Artificial Analysis decision index score vs. time per task (ms, log scale)</div>
+      <div class="aa-chart-wrap">
+        <svg id="aa-pareto-svg" viewBox="0 0 780 340" role="img" aria-label="Artificial Analysis Decision Index v2.1 Pareto chart"></svg>
+      </div>
+    </div>
+
+    <div class="metrics-cards-grid" id="live-summary-cards"></div>
+  </aside>
+
+  <!-- Presenter PIN Modal for Cloud-Hosted Live Foundry Calls -->
+  <div class="intro-overlay hidden" id="pin-modal" role="dialog" aria-label="Presenter PIN">
+    <form class="intro-card" id="pin-form" style="max-width: 420px; cursor: default;">
+      <div class="intro-card-eyebrow">Live Azure Foundry Protection</div>
+      <p class="drawer-desc" style="margin-bottom: 14px; color: #e2e8f0;">
+        Enter your Presenter PIN to unlock live <strong>Microsoft-Decision-1.1</strong> &amp; <strong>GPT-6.1 Sol</strong> calls (Replay 605 is always free without PIN).
+      </p>
+      <input type="password" id="pin-input" class="inspect-textarea" style="height: 42px; margin-bottom: 14px;" placeholder="Presenter PIN" autocomplete="off" />
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="hud-btn hud-btn-ghost" id="pin-cancel-btn">Cancel</button>
+        <button type="submit" class="hud-btn hud-btn-primary">Unlock Live Calls</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
